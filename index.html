@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wizard Flappy – Pixel Edition</title>
+<style>
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#87ceeb;font-family:Arial}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+// ===== SETUP =====
+const c=document.getElementById('game'),x=c.getContext('2d');
+function R(){c.width=innerWidth;c.height=innerHeight}addEventListener('resize',R);R();
+
+// ===== SAVE =====
+const save={
+ coins:+localStorage.coins||0,
+ house:localStorage.house||'Gryffindor',
+ unlocked:JSON.parse(localStorage.unlocked||'["Ron"]'),
+ character:localStorage.character||'Ron'
+};
+function S(){localStorage.coins=save.coins;localStorage.house=save.house;localStorage.unlocked=JSON.stringify(save.unlocked);localStorage.character=save.character}
+
+// ===== DATA =====
+const houses={Gryffindor:'#9b1c1c',Slytherin:'#1b7a3c',Ravenclaw:'#1f3a8a',Hufflepuff:'#eab308'};
+const chars=[
+{name:'Ron',price:0,hair:'#ff7a00',glasses:false},
+{name:'Hermione',price:25,hair:'#7b3f00',glasses:false},
+{name:'Harry',price:50,hair:'#000000',glasses:true},
+...Array.from({length:22},(_,i)=>({name:'Wizard '+(i+4),price:25,hair:'#555',glasses:false}))
+];
+
+// ===== STATE =====
+let state='menu',score=0,frame=0,pipes=[];let coinsFx=[];let night=false;
+
+// ===== PLAYER =====
+const p={x:160,y:220,v:0,r:16,
+ flap(){this.v=-9},
+ update(){this.v+=0.45;this.y+=this.v},
+ draw(){
+  const ch=chars.find(a=>a.name===save.character)||chars[0];
+  // shadow
+  x.fillStyle='rgba(0,0,0,0.2)';x.beginPath();x.ellipse(this.x+6,this.y+22,14,4,0,0,Math.PI*2);x.fill();
+  // broom
+  x.fillStyle='#6b3f1d';x.fillRect(this.x-26,this.y+8,36,4);
+  x.fillStyle='#d97706';x.fillRect(this.x-30,this.y+6,6,8);
+  // robe
+  x.fillStyle=houses[save.house];x.beginPath();x.moveTo(this.x-10,this.y-2);x.lineTo(this.x+10,this.y-2);x.lineTo(this.x+14,this.y+22);x.lineTo(this.x-14,this.y+22);x.closePath();x.fill();
+  // belt
+  x.fillStyle='#111';x.fillRect(this.x-12,this.y+10,24,3);
+  // face
+  x.fillStyle='#f2c9a0';x.fillRect(this.x-7,this.y-16,14,14);
+  // hair
+  x.fillStyle=ch.hair;x.fillRect(this.x-8,this.y-20,16,6);
+  // eye
+  x.fillStyle='#000';x.fillRect(this.x+1,this.y-10,2,2);
+ }
+};
+
+// ===== PIPES =====
+function addPipe(){const g=180,t=Math.random()*(c.height-420)+120;pipes.push({x:c.width,t,pass:false})}
+function updPipes(){
+ pipes.forEach(p2=>{
+  p2.x-=4;
+  if(!p2.pass&&p2.x+60<p.x){p2.pass=1;score++;save.coins++;coinsFx.push({x:p.x+10,y:p.y-10,a:1});S()}
+  if(p.x+p.r>p2.x&&p.x-p.r<p2.x+60&&(p.y-p.r<p2.t||p.y+p.r>p2.t+180))reset();
+ }); pipes=pipes.filter(p2=>p2.x>-80)
+}(){
+ pipes.forEach(p2=>{
+  p2.x-=4;
+  if(!p2.pass&&p2.x+60<p.x){p2.pass=1;score++;save.coins++;S()}
+  if(p.x+p.r>p2.x&&p.x-p.r<p2.x+60&&(p.y-p.r<p2.t||p.y+p.r>p2.t+180))reset();
+ }); pipes=pipes.filter(p2=>p2.x>-80)
+}
+function drawPipes(){
+ // stone pipes (towers)
+ pipes.forEach(p2=>{
+  // top
+  x.fillStyle='#6b7280';x.fillRect(p2.x-2,0,64,p2.t);
+  x.fillStyle=houses[save.house];x.fillRect(p2.x,0,60,p2.t);
+  // bottom
+  x.fillStyle='#6b7280';x.fillRect(p2.x-2,p2.t+180,64,c.height);
+  x.fillStyle=houses[save.house];x.fillRect(p2.x,p2.t+180,60,c.height);
+ })}(){x.fillStyle=houses[save.house];pipes.forEach(p2=>{x.fillRect(p2.x,0,60,p2.t);x.fillRect(p2.x,p2.t+180,60,c.height)})}
+
+// ===== UI =====
+function topUI(){
+ x.fillStyle='rgba(255,255,255,0.75)';x.fillRect(10,10,160,70);
+ x.fillStyle='#000';x.font='18px Arial';x.fillText('🪙 '+save.coins,20,35);x.fillText('Score '+score,20,60);
+ x.font='14px Arial';x.fillText(night?'🌙 Night':'☀️ Day',100,60)
+}(){
+ // panel
+ x.fillStyle='rgba(255,255,255,0.7)';x.fillRect(10,10,140,60);
+ x.fillStyle='#000';x.font='18px Arial';x.fillText('🪙 '+save.coins,20,35);x.fillText('Score '+score,20,60)}(){x.fillStyle='#000';x.font='18px Arial';x.fillText('🪙 '+save.coins,20,30);x.fillText('Score '+score,20,55)}
+function menu(){x.fillStyle='#000';x.font='36px Arial';x.fillText('Wizard Flappy',c.width/2-130,120);x.font='22px Arial';x.fillText('Tap to Play',c.width/2-60,180);x.fillText('Shop',c.width/2-20,220);x.fillText('Choose House',c.width/2-80,260)}
+function shop(){x.fillStyle='#000';x.font='26px Arial';x.fillText('Shop',c.width/2-30,80);x.font='18px Arial';chars.slice(0,8).forEach((ch,i)=>{const y=140+i*40;const own=save.unlocked.includes(ch.name);x.fillStyle=ch.hair;x.fillRect(60,y-14,12,12);x.fillStyle='#000';x.fillText(`${ch.name} - ${own?'Owned':ch.price+'🪙'}`,80,y)})}
+function house(){x.fillStyle='#000';x.font='26px Arial';x.fillText('Choose House',c.width/2-100,100);let i=0;for(const h in houses){x.fillStyle=houses[h];x.fillRect(c.width/2-80,150+i*60,160,40);x.fillStyle='#fff';x.fillText(h,c.width/2-40,178+i*60);i++}}
+
+// ===== FLOW =====
+function reset(){state='menu';score=0;pipes=[];frame=0;p.y=200;p.v=0}
+
+// ===== LOOP =====
+// ===== BACKGROUND =====
+// ===== BACKGROUND =====
+function background(){
+ if(!night){
+  const g=x.createLinearGradient(0,0,0,c.height);
+  g.addColorStop(0,'#7dd3fc');g.addColorStop(1,'#e0f2fe');x.fillStyle=g;
+ } else {
+  const g=x.createLinearGradient(0,0,0,c.height);
+  g.addColorStop(0,'#020617');g.addColorStop(1,'#0b1220');x.fillStyle=g;
+ }
+ x.fillRect(0,0,c.width,c.height);
+ // stars
+ if(night){x.fillStyle='#fff';for(let i=0;i<60;i++)x.fillRect((i*73)%c.width,(i*131)%300,2,2)}
+ // distant castle
+ x.fillStyle=night?'#374151':'#9ca3af';for(let i=0;i<8;i++)x.fillRect(i*180+40,c.height-180,40,140);
+ // ground
+ x.fillStyle=night?'#064e3b':'#15803d';x.fillRect(0,c.height-40,c.width,40)
+}(){
+ // sky gradient
+ const g=x.createLinearGradient(0,0,0,c.height);
+ g.addColorStop(0,'#7dd3fc');g.addColorStop(1,'#e0f2fe');
+ x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
+ // distant castle
+ x.fillStyle='#9ca3af';for(let i=0;i<8;i++)x.fillRect(i*180+40,c.height-180,40,140);
+ // ground
+ x.fillStyle='#15803d';x.fillRect(0,c.height-40,c.width,40)
+}
+
+(function L(){background();(){x.clearRect(0,0,c.width,c.height);
+ if(state==='menu')menu();
+ if(state==='shop')shop();
+ if(state==='house')house();
+ if(state==='play'){frame++;if(frame%90===0)addPipe();p.update();updPipes();drawPipes();p.draw();topUI();if(p.y<0||p.y>c.height)reset()}
+ // coin fx
+ coinsFx.forEach(f=>{x.fillStyle=`rgba(255,215,0,${f.a})`;x.fillText('+1',f.x,f.y);f.y-=1.5;f.a-=0.03});coinsFx=coinsFx.filter(f=>f.a>0);
+ requestAnimationFrame(L)})();
+
+// ===== INPUT =====
+addEventListener('pointerdown',e=>{
+ const y=e.clientY;
+ if(state==='menu'){if(y>200&&y<240)state='shop';else if(y>240&&y<300)state='house';else state='play'}
+ else if(state==='play'){p.flap();}
+ else if(state==='shop'){const i=Math.floor((y-126)/40);const ch=chars[i];if(ch){if(save.unlocked.includes(ch.name)){save.character=ch.name;S()}else if(save.coins>=ch.price){save.coins-=ch.price;save.unlocked.push(ch.name);save.character=ch.name;S()}}}
+ else if(state==='house'){let i=Math.floor((y-150)/60);const k=Object.keys(houses)[i];if(k){save.house=k;S();state='menu'}}
+ // toggle day/night tap top-right
+ if(e.clientX>c.width-120&&e.clientY<90){night=!night}
+});
+ else if(state==='shop'){const i=Math.floor((y-126)/40);const ch=chars[i];if(ch){if(save.unlocked.includes(ch.name)){save.character=ch.name;S()}else if(save.coins>=ch.price){save.coins-=ch.price;save.unlocked.push(ch.name);save.character=ch.name;S()}}}
+ else if(state==='house'){let i=Math.floor((y-150)/60);const k=Object.keys(houses)[i];if(k){save.house=k;S();state='menu'}}
+ else state='menu'
+});
+</script>
+</body>
+</html>
